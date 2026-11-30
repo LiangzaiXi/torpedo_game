@@ -673,12 +673,64 @@ def make_cpu_fleet(rng, size=SIZE):
     return fleet
 
 
+def run_tutorial(rng, animations=True):
+    print("\n========== 初心者向けチュートリアル ==========")
+    print("ゲームの基本（艦隊編成・レーダー・攻撃）を4×4の練習海域で体験します。")
+    print("\n【ステップ1：艦隊編成の練習】")
+    print(
+        "通常は2〜3隻を選びます。攻撃艦とレーダー艦を組み合わせるのがおすすめです（例: 1 5）。"
+    )
+    ships = choose_fleet(4)
+    player = Fleet(ships, 4)
+    has_scan = any(WEAPONS[k].kind == "scan" for k in player.available())
+    if not player.has_offense() or not has_scan:
+        print(
+            "※攻撃とレーダーの両方を練習するため、練習用の標準艦隊（攻撃型潜水艦＋偵察機）を使用します。"
+        )
+        player = Fleet([AttackSubmarine(), Scout()], 4)
+    try_place_all(player, rng)
+    enemy = Fleet([AttackSubmarine()], 4)
+    enemy.place(enemy.ships[0], 1, 1, False)
+    player_shots, cpu_shots = {}, {}
+    print("\n【ステップ2：レーダー索敵の練習】")
+    print(
+        "レーダー系の兵装を選び、座標「2 2」付近を索敵してみましょう（^ が敵艦の反応です）。"
+    )
+    show_boards(player, enemy, player_shots, cpu_shots, 1, reveal_enemy=False)
+    while True:
+        key = offer_weapon(player)
+        if WEAPONS[key].kind != "scan":
+            print("ここではレーダー系の兵装を選んでください。")
+            continue
+        if perform_player_action(key, player, enemy, player_shots, animations):
+            break
+    print("\n【ステップ3：攻撃の練習】")
+    print("レーダーの反応（^）を参考に、魚雷などの攻撃兵装で敵艦を撃沈してみましょう。")
+    turn = 2
+    while not enemy.defeated():
+        show_boards(player, enemy, player_shots, cpu_shots, turn, reveal_enemy=False)
+        key = offer_weapon(player)
+        if WEAPONS[key].kind != "attack":
+            print("ここでは攻撃系の兵装を選んでください。")
+            continue
+        if perform_player_action(key, player, enemy, player_shots, animations):
+            turn += 1
+    print("\nチュートリアル完了！本番のゲームに進みます。")
+    input("Enterで本番の設定へ...")
+
+
 def run_game(rng, animations=True, auto_demo=False, debug_size=None, hard_cpu=False):
     if auto_demo:
         player = Fleet([AttackSubmarine(), StandardSubmarine(), Destroyer()])
         player.random_place_all(rng)
     else:
         print("\n========== FLEET COMMAND / 魚雷ゲーム ==========")
+        if (
+            not debug_size
+            and input("初心者向けチュートリアルを行いますか？ [y/N]: ").strip().lower()
+            == "y"
+        ):
+            run_tutorial(rng, animations)
         size = debug_size or SIZE
         if debug_size:
             print(f"【DEBUG {size}×{size}】敵の艦影を公開／固定配置／敵の反撃なし。")
