@@ -377,15 +377,20 @@ def parse_coord(raw, size=SIZE):
     return p if in_bounds(p, size) else None
 
 
-def ask_coord(prompt, size=SIZE):
+def ask_coord(prompt, size=SIZE, allow_cancel=False):
     while True:
         s = input(prompt).strip().lower()
         if s == "q":
             raise KeyboardInterrupt
+        if allow_cancel and s == "b":
+            return None
         p = parse_coord(s, size)
         if p is not None:
             return p
-        print(f"座標は「列 行」で入力してください（例: 3 5、1〜{size}）。qで終了。")
+        cancel_msg = "bで戻る / " if allow_cancel else ""
+        print(
+            f"座標は「列 行」で入力してください（例: 3 5、1〜{size}）。{cancel_msg}qで終了。"
+        )
 
 
 def board_lines(fleet, shots=None, own=False, radar_contacts=None):
@@ -545,18 +550,33 @@ def offer_weapon(fleet):
 
 def perform_player_action(key, player, enemy, results, animations):
     weapon = WEAPONS[key]
-    center = ask_coord("目標座標「列 行」: ", enemy.size)
+    center = ask_coord(
+        "目標座標「列 行」（bで兵装選択に戻る）: ", enemy.size, allow_cancel=True
+    )
+    if center is None:
+        print("兵装選択に戻ります。")
+        return False
     direction = None
     if key == "directional_radar":
         while True:
-            d = input("探索方向 [w上/a左/s下/d右]: ").strip().lower()
+            d = input("探索方向 [w上/a左/s下/d右/b戻る]: ").strip().lower()
+            if d == "b":
+                print("兵装選択に戻ります。")
+                return False
             if d in {"w": (0, -1), "a": (-1, 0), "s": (0, 1), "d": (1, 0)}:
                 direction = {"w": (0, -1), "a": (-1, 0), "s": (0, 1), "d": (1, 0)}[d]
                 break
-            print("w/a/s/d を入力してください。")
+            print("w/a/s/d または b を入力してください。")
     extra = None
     if key == "double":
-        extra = ask_coord("2発目の目標座標「列 行」: ", enemy.size)
+        extra = ask_coord(
+            "2発目の目標座標「列 行」（bで兵装選択に戻る）: ",
+            enemy.size,
+            allow_cancel=True,
+        )
+        if extra is None:
+            print("兵装選択に戻ります。")
+            return False
     targets = (
         [p for p in weapon.scan_cells(center, direction) if in_bounds(p, enemy.size)]
         if weapon.kind == "scan"
